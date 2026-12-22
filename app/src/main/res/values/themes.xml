@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.FrigateViewer" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+    <color name="ic_background">#123B3A</color>
+</resources>
