@@ -87,6 +87,22 @@ data class Review(
     val isAlert get() = severity == "alert"
 }
 
+/** How far from an event the playhead may be for it to still count as the current one, in seconds. */
+private const val NEARBY = 120.0
+
+/**
+ * The event at the playhead, or the closest one within two minutes. A [clicked] event wins over others
+ * that overlap it, from the moment playback jumps to it until it ends.
+ */
+fun currentEvent(events: List<Review>, time: Double, clicked: String? = null): Review? {
+    fun distance(e: Review) = when {
+        time < e.start -> e.start - time
+        else -> (time - (e.end ?: time)).coerceAtLeast(0.0)
+    }
+    events.find { it.id == clicked }?.let { if (time >= it.start - 5 && distance(it) <= 5) return it }
+    return events.filter { distance(it) <= NEARBY }.minWithOrNull(compareBy({ distance(it) }, { -it.start }))
+}
+
 @Serializable
 data class ReviewData(
     val objects: List<String> = emptyList(),

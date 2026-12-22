@@ -1,5 +1,6 @@
 package dev.frigateviewer.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -76,6 +78,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -89,6 +93,7 @@ import dev.frigateviewer.data.Camera
 import dev.frigateviewer.data.Repository
 import dev.frigateviewer.data.DownloadWorker
 import dev.frigateviewer.data.ServerInfo
+import dev.frigateviewer.data.currentEvent
 import dev.frigateviewer.data.formatDuration
 import dev.frigateviewer.data.nowSeconds
 import dev.frigateviewer.graph
@@ -240,11 +245,31 @@ private fun NearbyEvents(camera: Camera, model: TimelineModel) {
                 .filter { it.start in from..to }.distinctBy { it.id }.sortedByDescending { it.start }
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+    var clicked by remember(camera.id) { mutableStateOf<String?>(null) }
+    val current by remember(camera.id) { derivedStateOf { currentEvent(events, model.time, clicked)?.id } }
+    val list = rememberLazyListState()
+    LaunchedEffect(current) {
+        val index = events.indexOfFirst { it.id == current }
+        // Only scroll when the event is not fully visible, and never while a finger is on the list.
+        val visible = list.layoutInfo.run {
+            visibleItemsInfo.any { it.index == index && it.offset >= 0 && it.offset + it.size <= viewportEndOffset }
+        }
+        if (index >= 0 && !visible && !list.isScrollInProgress) list.animateScrollToItem(index)
+    }
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(vertical = 8.dp)) {
         items(events, key = { it.id }) { event ->
+            val active = event.id == current
+            val background by animateColorAsState(
+                if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                MaterialTheme.motionScheme.defaultEffectsSpec(), label = "current event",
+            )
             Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                    .clickable { model.open(camera.id, event.start - 2) }.padding(8.dp),
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(background)
+                    .semantics { selected = active }
+                    .clickable {
+                        clicked = event.id
+                        model.open(camera.id, event.start - 2)
+                    }.padding(8.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 AsyncImage(

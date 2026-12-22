@@ -7,9 +7,11 @@ import dev.frigateviewer.data.LoginMethod
 import dev.frigateviewer.data.LoginProbe
 import dev.frigateviewer.data.PreviewClip
 import dev.frigateviewer.data.PreviewSet
+import dev.frigateviewer.data.Review
 import dev.frigateviewer.data.Segment
 import dev.frigateviewer.data.SegmentIndex
 import dev.frigateviewer.data.Streams
+import dev.frigateviewer.data.currentEvent
 import dev.frigateviewer.data.number
 import dev.frigateviewer.data.obj
 import kotlinx.serialization.json.JsonObject
@@ -121,5 +123,21 @@ class DataTest {
         assertEquals(LoginMethod.Sso, detect(denied, denied))
         assertEquals(LoginMethod.Open, detect(LoginProbe.Answer(200, """{"username":"anonymous"}"""), denied))
         assertNull(detect(LoginProbe.Answer(200, page), LoginProbe.Answer(200, page)))
+    }
+
+    @Test
+    fun `finds the event at the playhead`() {
+        val events = listOf(Review("a", "yard", 1000.0, 1010.0), Review("b", "yard", 1005.0, 1020.0), Review("c", "yard", 1500.0))
+        fun at(time: Double, clicked: String? = null) = currentEvent(events, time, clicked)?.id
+        assertEquals("a", at(998.0))
+        assertEquals("a", at(1003.0))
+        assertEquals("b", at(1003.0, clicked = "b"))
+        assertEquals("b", at(1007.0))
+        assertEquals("b", at(1140.0))
+        assertNull(at(1141.0, clicked = "b"))
+        assertNull(at(1379.0))
+        assertEquals("c", at(1380.0))
+        assertEquals("still in progress", "c", at(9999.0))
+        assertNull(currentEvent(emptyList(), 1.0))
     }
 }
